@@ -1,0 +1,58 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      # All routes use lb:// prefix — Spring Cloud LoadBalancer resolves these
+      # against the static instance list defined in spring.cloud.loadbalancer below.
+      routes:
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/orders/**
+
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/inventory/**
+
+        - id: payment-service
+          uri: lb://payment-service
+          predicates:
+            - Path=/api/payments/**
+
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**
+
+    # Static service instances — no Eureka needed.
+    # Note: order-service has TWO instances (8081 and 8082) for load balancing demo.
+    # Traffic hits api-gateway → Spring Cloud LoadBalancer picks an instance →
+    # but the lb:// in gateway routes the request to Nginx (:8090) which is what
+    # developers configure in Task 6. The two order-service instances are what
+    # Nginx distributes to.
+    loadbalancer:
+      configurations: default
+
+  # Static instance list for Spring Cloud LoadBalancer
+  # This tells the gateway where each service lives.
+  # order-service points to Nginx, which load-balances to two instances.
+  # (Nginx must be configured in Task 6 before order-service routes work end-to-end)
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, gateway
+  endpoint:
+    health:
+      show-details: always

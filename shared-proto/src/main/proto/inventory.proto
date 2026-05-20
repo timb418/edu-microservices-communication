@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package inventory;
+
+option java_package = "com.example.ecommerce.proto";
+option java_outer_classname = "InventoryProto";
+option java_multiple_files = true;
+
+// InventoryService is implemented by inventory-service (gRPC server on port 9090).
+// order-service calls it synchronously during order creation (Task 1).
+service InventoryService {
+
+  // Check if a product has sufficient stock and atomically reserve the requested quantity.
+  // Called by Order Service immediately before persisting a new order.
+  // Returns success=false with a human-readable reason if stock is insufficient.
+  rpc CheckAndReserve (CheckAndReserveRequest) returns (CheckAndReserveResponse);
+
+  // Release a previously made reservation (e.g., when payment fails).
+  // Idempotent — safe to call multiple times with the same reservation_id.
+  rpc ReleaseReservation (ReleaseReservationRequest) returns (ReleaseReservationResponse);
+
+  // Query current stock levels for a product without making any reservation.
+  rpc GetStockLevel (GetStockLevelRequest) returns (GetStockLevelResponse);
+}
+
+message CheckAndReserveRequest {
+  string product_id = 1;  // e.g. "PROD-001"
+  int32  quantity   = 2;  // number of units to reserve (must be > 0)
+  string order_id   = 3;  // used for idempotency — server ignores duplicate order_ids
+}
+
+message CheckAndReserveResponse {
+  bool   success         = 1;  // true if reservation was created
+  string reservation_id  = 2;  // UUID assigned by server; empty if success=false
+  string reason          = 3;  // human-readable failure reason; empty if success=true
+  int32  available_stock = 4;  // stock level at the time of the call (after reservation if success=true)
+}
+
+message ReleaseReservationRequest {
+  string reservation_id = 1;
+  string order_id       = 2;
+}
+
+message ReleaseReservationResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+message GetStockLevelRequest {
+  string product_id = 1;
+}
+
+message GetStockLevelResponse {
+  string product_id      = 1;
+  string product_name    = 2;
+  int32  available_stock = 3;  // units available for new reservations
+  int32  reserved_stock  = 4;  // units currently held by active reservations
+}

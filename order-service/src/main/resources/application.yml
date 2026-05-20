@@ -1,0 +1,75 @@
+server:
+  # Run two instances: SERVER_PORT=8081 and SERVER_PORT=8082
+  # See README.md Quick Start section
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: order-service
+
+  datasource:
+    url: jdbc:sqlite:./data/orders-${SERVER_PORT:8081}.db
+    driver-class-name: org.sqlite.JDBC
+
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: "com.example.ecommerce.*"
+        spring.json.value.default.type: com.example.ecommerce.order.messaging.PaymentCompletedEvent
+
+# gRPC client — connects to inventory-service
+grpc:
+  client:
+    inventory-service:
+      address: static://${INVENTORY_HOST:localhost}:9090
+      negotiation-type: plaintext
+
+# Resilience4j circuit breaker config for Task 7.
+# This config is loaded but only ACTIVATES once you add @CircuitBreaker
+# to InventoryGrpcClient.checkAndReserve() in Task 7.
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventoryService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        failure-rate-threshold: 50          # open after 50% failures
+        wait-duration-in-open-state: 10s    # stay open for 10s before trying again
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  timelimiter:
+    instances:
+      inventoryService:
+        timeout-duration: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+logging:
+  level:
+    com.example.ecommerce: INFO
+    io.github.resilience4j: INFO
